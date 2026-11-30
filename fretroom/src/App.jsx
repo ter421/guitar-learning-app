@@ -1,9 +1,17 @@
-import {useState,useMemo} from 'react'
+import {useState,useMemo,useEffect} from 'react'
 import {mod,roots,tuning,stringNames,scales,pc,scaleNotes,chordShapes,altShapes,chordType,chordFull,chordNotes,paths,lessons} from './theory.js'
 import Practice from './Practice.jsx'
 
 const pages=[['Home','⌂'],['Learning Paths','▤'],['Chord Library','♬'],['Scale Explorer','▥'],['Practice Tools','◷']]
 const upcoming=['Jam Studio','Music Theory','My Progress']
+
+// Each page has its own link, e.g. #/chords or #/learn/2 (the second learning path).
+const slugs={'Home':'','Learning Paths':'learn','Chord Library':'chords','Scale Explorer':'scales','Practice Tools':'practice'}
+function readHash(){
+ const [slug='',n]=window.location.hash.replace(/^#\/?/,'').split('/')
+ const page=Object.keys(slugs).find(p=>slugs[p]===slug)||'Home'
+ const path=paths[n-1]?n-1:0
+ return {page,path}}
 
 let ctx
 function play(m){ctx??=new AudioContext();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
@@ -60,13 +68,16 @@ function Home({go}){
     <h3 className="text-lg font-bold">{p.name}</h3><p className="text-muted">{p.desc}</p>
     <Btn className="mt-auto self-start" onClick={()=>go('Learning Paths',i)}>Open path</Btn></article>)}</div></div>}
 
-function Learn({initial}){
- const [pi,setPi]=useState(initial),[li,setLi]=useState(0),[done,setDone]=useState(new Set())
+function Learn({pi,onPath}){
+ // The selected lesson belongs to one path, so changing paths (including with Back) starts at lesson 1.
+ const [pos,setPos]=useState({pi,li:0}),[done,setDone]=useState(new Set())
+ if(pos.pi!==pi)setPos({pi,li:0})
+ const li=pos.pi===pi?pos.li:0,setLi=i=>setPos({pi,li:i})
  const list=lessons[pi],[title,text,exercise,tool]=list[li],[kind,arg]=tool.split(':')
  const key=`${pi}-${li}`,count=list.filter((_,i)=>done.has(`${pi}-${i}`)).length
  const toggle=()=>setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key);return n})
  return <div className="grid gap-5"><Title eyebrow="Structured curriculum" title="Learning Paths" sub="Pick a path, work through each lesson and try the example."/>
-  <div className="flex flex-wrap gap-2">{paths.map((p,i)=><Btn key={p.name} on={i===pi} onClick={()=>{setPi(i);setLi(0)}}>{p.name}</Btn>)}</div>
+  <div className="flex flex-wrap gap-2">{paths.map((p,i)=><Btn key={p.name} on={i===pi} onClick={()=>onPath(i)}>{p.name}</Btn>)}</div>
   <div className="grid items-start gap-4 md:grid-cols-[255px_minmax(0,1fr)]">
    <div className="panel grid gap-1.5">
     <div className="mb-1 h-[7px] overflow-hidden rounded bg-[#34323b]"><i className="block h-full rounded bg-accent transition-all" style={{width:`${count/list.length*100}%`}}/></div>
@@ -113,9 +124,19 @@ function Scales(){
    <p className="text-muted">{s[3]}</p></div></div>}
 
 export default function App(){
- const [page,setPage]=useState('Home'),[path,setPath]=useState(0),[open,setOpen]=useState(false)
- const go=(p,i=0)=>{setPage(p);setPath(i);setOpen(false)}
+ const [{page,path},setRoute]=useState(readHash),[open,setOpen]=useState(false)
+ const go=(p,i=0)=>{setOpen(false)
+  const hash=`#/${slugs[p]}${p==='Learning Paths'?`/${i+1}`:''}`
+  if(window.location.hash!==hash)window.location.hash=hash}
+ // Runs for in-app navigation and for the browser's Back and Forward buttons.
+ useEffect(()=>{const sync=()=>{setRoute(readHash());setOpen(false)}
+  window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync)},[])
+ useEffect(()=>{window.scrollTo(0,0)},[page])
+ useEffect(()=>{if(!open)return
+  const onKey=e=>e.key==='Escape'&&setOpen(false)
+  window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[open])
  return <div className="min-h-screen md:grid md:grid-cols-[238px_minmax(0,1fr)]">
+  {open&&<div className="fixed inset-0 z-10 bg-black/60 md:hidden" aria-hidden="true" onClick={()=>setOpen(false)}/>}
   <aside className={`fixed inset-y-0 left-0 z-20 flex w-[250px] flex-col border-r border-line bg-[#151714] p-4 pt-6 transition-transform md:sticky md:top-0 md:h-screen md:w-auto md:translate-x-0 ${open?'translate-x-0':'-translate-x-full'}`}>
    <div className="mx-2 mb-8 flex items-center gap-2.5 text-[27px] font-black tracking-[-.065em]">
     <span className="grid h-[35px] w-[35px] -rotate-[10deg] place-items-center rounded-[50%_50%_50%_20%] bg-accent text-2xl text-[#1b2110]">♩</span>fretroom<span className="text-accent">.</span></div>
@@ -127,5 +148,5 @@ export default function App(){
    <div className="mb-7 flex items-center justify-between gap-3 border-b border-[#30352c] pb-3.5">
     <div className="flex items-center gap-2.5"><Btn className="md:hidden" aria-label="Open navigation" onClick={()=>setOpen(!open)}>☰</Btn><span className="eyebrow">{page==='Home'?'Your practice space':page}</span></div>
     <div className="text-xs text-muted"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-mint"/>Free access · No sign-up</div></div>
-   {page==='Home'&&<Home go={go}/>}{page==='Learning Paths'&&<Learn key={path} initial={path}/>}{page==='Chord Library'&&<Chords/>}{page==='Scale Explorer'&&<Scales/>}{page==='Practice Tools'&&<Practice/>}
+   {page==='Home'&&<Home go={go}/>}{page==='Learning Paths'&&<Learn pi={path} onPath={i=>go('Learning Paths',i)}/>}{page==='Chord Library'&&<Chords/>}{page==='Scale Explorer'&&<Scales/>}{page==='Practice Tools'&&<Practice/>}
    <footer className="mt-8 text-xs text-muted">Fretroom / Learn · Visualize · Practice.</footer></main></div>}
