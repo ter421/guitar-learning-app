@@ -1,0 +1,11 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{@apply bg-bg text-ink font-sans text-[15px] leading-relaxed;color-scheme:dark}
+@layer components{
+.btn{@apply min-h-[42px] cursor-pointer rounded-lg border border-line bg-panel2 px-3.5 py-2 hover:border-[#839352] hover:bg-[#30382b] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold}
+.btn-on{@apply !border-[#57653e] !bg-[#303929] !text-[#e5f5ad]}
+.btn-primary{@apply border-accent bg-accent font-bold text-[#1b2311] hover:!bg-[#edfbb1]}
+.panel{@apply min-w-0 rounded-2xl border border-line bg-gradient-to-br from-[#1c1f1b] to-[#181a18] p-5 shadow-lg shadow-black/20}
+.eyebrow{@apply text-[10px] font-extrabold uppercase tracking-[.15em] text-accent}
+.tag{@apply inline-block rounded-full border border-line bg-[#262a24] px-2 py-1 text-[11px] font-semibold}
+.field{@apply grid min-w-0 gap-1 text-[11px] font-bold uppercase tracking-wide text-muted}
+.field select{@apply btn normal-case tracking-normal text-ink text-[15px] font-normal}}
