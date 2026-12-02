@@ -11,3 +11,6 @@ body{@apply bg-bg text-ink font-sans text-[15px] leading-relaxed;color-scheme:da
 .field select{@apply btn normal-case tracking-normal text-ink text-[15px] font-normal}}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+@keyframes buzz{0%,100%{transform:translateY(0)}25%{transform:translateY(-2.5px)}75%{transform:translateY(2.5px)}}
+.buzz{animation:buzz .08s linear 8}

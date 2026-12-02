@@ -1,6 +1,7 @@
 import {useState,useMemo,useEffect} from 'react'
 import {mod,roots,tuning,stringNames,scales,pc,scaleNotes,chordShapes,altShapes,chordType,chordFull,chordNotes,paths,lessons,progressions} from './theory.js'
 import Practice,{Tuner} from './Practice.jsx'
+import StrumBoard from './StrumBoard.jsx'
 
 const pages=[['Home','⌂'],['Learning Paths','▤'],['Chord Library','♬'],['Scale Explorer','▥'],['Practice Tools','◷']]
 const upcoming=['Jam Studio','Music Theory','My Progress']
@@ -120,7 +121,7 @@ function Learn({pi,onPath,onPractice}){
     <p className="text-ink/90">{text}</p>
     <div className="rounded-r border-l-[3px] border-accent bg-[#2a2f23] p-3 text-[#dce7c0]"><b>Try this:</b> {exercise}</div>
     {kind==='scale'&&<Example scale={arg}/>}
-    {kind==='chord'&&<><Diagram name={arg}/><Btn className="self-start" onClick={()=>strumChord(arg)}>▶ Hear {arg}</Btn></>}
+        {kind==='chord'&&<StrumBoard shape={chordShapes[arg]} onPlay={play}/>}
     {kind==='tool'&&<Tuner/>}
     {(kind==='practice'||kind==='tech')&&<Btn className="self-start" onClick={onPractice}>Open metronome →</Btn>}
     {prog.map(p=><div key={p.join()} className="flex flex-wrap gap-2">{p.map(c=><Btn key={c} onClick={()=>strumChord(c)}>▶ {c}</Btn>)}</div>)}
@@ -132,7 +133,7 @@ function Chords(){
  const [q,setQ]=useState(''),[c,setC]=useState('C'),[alt,setAlt]=useState(false)
  const names=Object.keys(chordShapes).filter(n=>`${n} ${full(n)}`.toLowerCase().includes(q.toLowerCase()))
  const shape=alt&&altShapes[c]?altShapes[c]:chordShapes[c]
- return <div className="grid gap-5"><Title eyebrow="Learn your shapes" title="Chord Library" sub="Explore playable diagrams and alternate shapes."/>
+ return <div className="grid gap-5"><Title eyebrow="Learn your shapes" title="Chord Library" sub="Explore playable diagrams, then strum the strings yourself."/>
   <div className="panel grid gap-4">
    <input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Search chords…" aria-label="Search chords" className="btn text-ink"/>
    <div className="flex flex-wrap gap-2">{names.map(n=><Btn key={n} on={n===c} className="min-w-14" onClick={()=>{setC(n);setAlt(false)}}>{n}</Btn>)}{!names.length&&<p className="text-muted">No matching chord.</p>}</div>
@@ -142,9 +143,9 @@ function Chords(){
      <div className="mt-3 flex flex-wrap justify-center gap-2">{shape[0].map((f,i)=><Btn key={i} disabled={f==null} onClick={()=>play(tuning[i]+f)}>{stringNames[i]} {f==null?'×':f}</Btn>)}</div></div>
     <div className="grid content-start gap-4">
      <div><span className="eyebrow">Chord notes</span><div className="mt-1 flex flex-wrap gap-2">{chordNotes(c).map(n=><div key={n} className="rounded-lg border border-line bg-panel2 px-3 py-2 text-lg font-bold first:border-[#9a744a] first:text-gold">{n}</div>)}</div></div>
-     <div className="flex flex-wrap gap-2"><Btn primary onClick={()=>strumChord(c,alt)}>▶ Strum</Btn>
-      {altShapes[c]&&<><Btn on={!alt} onClick={()=>setAlt(false)}>Main shape</Btn><Btn on={alt} onClick={()=>setAlt(true)}>Alternative</Btn></>}</div>
-     <p className="text-muted"><b>Fingering:</b> 1 index, 2 middle, 3 ring, 4 pinky. ○ = open, × = muted. Type: {chordType(c)}.</p></div></div></div></div>}
+     {altShapes[c]&&<div className="flex flex-wrap gap-2"><Btn on={!alt} onClick={()=>setAlt(false)}>Main shape</Btn><Btn on={alt} onClick={()=>setAlt(true)}>Alternative</Btn></div>}
+     <p className="text-muted"><b>Fingering:</b> 1 index, 2 middle, 3 ring, 4 pinky. ○ = open, × = muted. Type: {chordType(c)}.</p></div></div>
+   <div className="panel"><span className="eyebrow">Strum it</span><div className="mt-2"><StrumBoard shape={shape} onPlay={play}/></div></div></div></div>}
 
 function Scales(){
  const [key,setKey]=useState('A'),[scale,setScale]=useState('Minor Pentatonic'),s=scales[scale]
