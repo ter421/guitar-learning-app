@@ -14,7 +14,7 @@ function readHash(){
  return {page,path}}
 
 let ctx
-function play(m){ctx??=new AudioContext();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
+function play(m){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
  o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+1.3)
  o.connect(g).connect(ctx.destination);o.start();o.stop(t+1.3)}
 const strum=p=>p.forEach((m,i)=>setTimeout(()=>play(m),i*40))
@@ -24,7 +24,7 @@ const Select=({label,value,onChange,options})=><label className="field">{label}
  <select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>
 
 function Fretboard({root,scale,frets=15}){
- const ints=scales[scale][0],r=pc(root),fs=[...Array(frets+1).keys()]
+ const ints=scales[scale][0],r=pc(root),fs=[...Array(frets+1).keys()],dots=[3,5,7,9,12,15]
  return <div className="overflow-x-auto rounded-xl border border-[#343a2f] bg-[#111411] p-3">
   <div className="grid min-w-max items-center" style={{gridTemplateColumns:`28px repeat(${frets+1},53px)`}}>
    <div/>{fs.map(f=><div key={f} className="h-6 text-center text-[11px] font-semibold tabular-nums text-muted">{f}</div>)}
@@ -35,6 +35,8 @@ function Fretboard({root,scale,frets=15}){
       {inScale&&<button onClick={()=>play(m)} aria-label={`Play ${roots[mod(m)]}`}
        className={`relative z-10 grid h-[31px] w-[31px] place-items-center rounded-full text-xs font-extrabold text-[#1d2414] shadow-md shadow-black/40 transition-transform hover:scale-110 ${d===0?'bg-[#ffc77d]':'bg-[#c8dd83]'}`}>{roots[mod(m)]}</button>}
      </div>})])}
+   <div/>{fs.map(f=><div key={'d'+f} className="flex h-5 items-center justify-center gap-1">
+    {dots.includes(f)&&<i className="h-2 w-2 rounded-full bg-[#5b6050]"/>}{f===12&&<i className="h-2 w-2 rounded-full bg-[#5b6050]"/>}</div>)}
   </div></div>}
 
 function Diagram({name,alt}){
@@ -70,12 +72,14 @@ function Home({go}){
 
 function Learn({pi,onPath}){
  // The selected lesson belongs to one path, so changing paths (including with Back) starts at lesson 1.
- const [pos,setPos]=useState({pi,li:0}),[done,setDone]=useState(new Set())
+  const [pos,setPos]=useState({pi,li:0}),[done,setDone]=useState(()=>{try{return new Set(JSON.parse(localStorage.getItem('fretroom-done')||'[]'))}catch{return new Set()}})
  if(pos.pi!==pi)setPos({pi,li:0})
  const li=pos.pi===pi?pos.li:0,setLi=i=>setPos({pi,li:i})
  const list=lessons[pi],[title,text,exercise,tool]=list[li],[kind,arg]=tool.split(':')
  const key=`${pi}-${li}`,count=list.filter((_,i)=>done.has(`${pi}-${i}`)).length
- const toggle=()=>setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key);return n})
+  const toggle=()=>setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key)
+  try{localStorage.setItem('fretroom-done',JSON.stringify([...n]))}catch{}
+  return n})
  return <div className="grid gap-5"><Title eyebrow="Structured curriculum" title="Learning Paths" sub="Pick a path, work through each lesson and try the example."/>
   <div className="flex flex-wrap gap-2">{paths.map((p,i)=><Btn key={p.name} on={i===pi} onClick={()=>onPath(i)}>{p.name}</Btn>)}</div>
   <div className="grid items-start gap-4 md:grid-cols-[255px_minmax(0,1fr)]">
@@ -132,6 +136,7 @@ export default function App(){
  useEffect(()=>{const sync=()=>{setRoute(readHash());setOpen(false)}
   window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync)},[])
  useEffect(()=>{window.scrollTo(0,0)},[page])
+ useEffect(()=>{document.title=page==='Home'?'Fretroom':`${page} · Fretroom`},[page])
  useEffect(()=>{if(!open)return
   const onKey=e=>e.key==='Escape'&&setOpen(false)
   window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[open])

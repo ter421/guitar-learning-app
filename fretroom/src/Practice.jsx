@@ -2,7 +2,7 @@ import {useState,useEffect,useRef} from 'react'
 import {tuning,stringNames,roots,mod} from './theory.js'
 
 let ctx
-const ac=()=>(ctx??=new AudioContext())
+const ac=()=>{ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume();return ctx}
 function tone(freq,dur,vol,type='square'){const a=ac(),o=a.createOscillator(),g=a.createGain(),t=a.currentTime
  o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)
  o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur)}
@@ -15,9 +15,10 @@ function Metronome(){
  const live=useRef({}); live.current={bpm,sig,vol}
  useEffect(()=>{
   if(!run){setBeat(-1);return}
-  let n=0,id
+    let n=0,id,next=performance.now()
   const tick=()=>{const {bpm,sig,vol}=live.current,b=n%sig
-   tone(b===0?1500:1000,.05,vol/100*.4);setBeat(b);n++;id=setTimeout(tick,60000/bpm)}
+   tone(b===0?1500:1000,.05,vol/100*.4);setBeat(b);n++
+   next+=60000/bpm;id=setTimeout(tick,Math.max(0,next-performance.now()))}
   tick();return()=>clearTimeout(id)},[run])
  return <div className="panel grid gap-4"><h3 className="text-lg font-bold">Metronome</h3>
   <div className="text-[44px] font-extrabold leading-none tracking-tighter text-accent">{bpm}<span className="ml-2 text-base font-medium text-muted">BPM</span></div>
