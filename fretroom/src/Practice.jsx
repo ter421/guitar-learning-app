@@ -15,7 +15,7 @@ function Metronome(){
  const live=useRef({}); live.current={bpm,sig,vol}
  useEffect(()=>{
   if(!run){setBeat(-1);return}
-    let n=0,id,next=performance.now()
+  let n=0,id,next=performance.now()
   const tick=()=>{const {bpm,sig,vol}=live.current,b=n%sig
    tone(b===0?1500:1000,.05,vol/100*.4);setBeat(b);n++
    next+=60000/bpm;id=setTimeout(tick,Math.max(0,next-performance.now()))}
