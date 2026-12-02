@@ -36,6 +36,8 @@ const fixes={
  'Changing chords':'Loop two chords with the metronome. Anticipate the next chord’s third before you change.'}
 const loadDone=()=>{try{return new Set(JSON.parse(localStorage.getItem('fretroom-done')||'[]'))}catch{return new Set()}}
 
+const firstOpen=(d,p)=>{const i=lessons[p].findIndex((_,j)=>!d.has(`${p}-${j}`));return i<0?0:i}
+
 const Btn=({on,primary,className='',...p})=><button className={`btn ${on?'btn-on':''} ${primary?'btn-primary':''} ${className}`} {...p}/>
 const Select=({label,value,onChange,options})=><label className="field">{label}
  <select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>
@@ -82,31 +84,37 @@ function Title({eyebrow,title,sub}){return <header className="mb-5"><div classNa
  <h1 className="my-1.5 text-[clamp(32px,5vw,56px)] font-extrabold leading-[1.06] tracking-tighter">{title}</h1><p className="text-muted">{sub}</p></header>}
 
 function Home({go}){
- const tones=['border-t-[#788450]','border-t-[#bd955c]','border-t-[#8b8ca8]']
+ const tones=['border-t-[#788450]','border-t-[#bd955c]','border-t-[#8b8ca8]'],done=loadDone()
  return <div className="grid gap-5">
   <section className="relative flex min-h-[320px] items-center overflow-hidden rounded-[22px] border border-[#444b38] bg-[radial-gradient(ellipse_at_80%_50%,#6e4c2b70,transparent_58%),linear-gradient(120deg,#242a1b,#151714_72%)] p-6 sm:p-9">
    <div className="relative z-10 max-w-xl"><div className="eyebrow">Your personal guitar studio / 01</div>
     <h1 className="mt-2 text-[clamp(36px,5vw,59px)] font-extrabold leading-[1.06] tracking-tighter">Find your sound.<br/><span className="text-accent">Play your way.</span></h1>
     <p className="my-4 max-w-md text-muted">From your first open chord to a confident solo. Explore the fretboard, hear the notes and practice with guided lessons.</p>
     <Btn primary onClick={()=>go('Learning Paths')}>Start learning →</Btn></div></section>
-  <div className="grid gap-3.5 md:grid-cols-3">{paths.map((p,i)=>
-   <article key={p.name} className={`panel flex min-h-[245px] flex-col gap-3 border-t-[3px] transition hover:-translate-y-0.5 hover:!border-t-accent ${tones[i]}`}>
+  <div className="grid gap-3.5 md:grid-cols-3">{paths.map((p,i)=>{
+   const total=lessons[i].length,n=lessons[i].filter((_,j)=>done.has(`${i}-${j}`)).length
+   return <article key={p.name} className={`panel flex min-h-[245px] flex-col gap-3 border-t-[3px] transition hover:-translate-y-0.5 hover:!border-t-accent ${tones[i]}`}>
     <div className="text-[44px] font-extrabold leading-none tracking-tighter text-[#b9c690]">0{i+1}</div>
-    <div className="flex flex-wrap gap-2"><span className="tag">{p.level}</span><span className="tag text-gold">{p.time}</span><span className="tag">{lessons[i].length} lessons</span></div>
+    <div className="flex flex-wrap gap-2"><span className="tag">{p.level}</span><span className="tag text-gold">{p.time}</span><span className="tag">{total} lessons</span></div>
     <h3 className="text-lg font-bold">{p.name}</h3><p className="text-muted">{p.desc}</p><p className="text-xs text-muted">{p.topics.join(' · ')}</p>
-    <Btn className="mt-auto self-start" onClick={()=>go('Learning Paths',i)}>Open path</Btn></article>)}</div></div>}
+    <div className="mt-auto grid gap-1.5">
+     <div className="h-[6px] overflow-hidden rounded bg-[#34323b]"><i className="block h-full rounded bg-accent transition-all" style={{width:`${n/total*100}%`}}/></div>
+     <small className="text-xs text-muted">{n} of {total} done</small></div>
+    <Btn className="self-start" onClick={()=>go('Learning Paths',i)}>{n===0?'Open path':n===total?'Review path':'Continue'}</Btn></article>})}</div></div>}
 
 function Learn({pi,onPath,onPractice}){
  // The selected lesson belongs to one path, so changing paths (including with Back) starts at lesson 1.
- const [pos,setPos]=useState({pi,li:0}),[done,setDone]=useState(loadDone)
- if(pos.pi!==pi)setPos({pi,li:0})
+  const [pos,setPos]=useState(()=>({pi,li:firstOpen(loadDone(),pi)})),[done,setDone]=useState(loadDone)
+ if(pos.pi!==pi)setPos({pi,li:firstOpen(done,pi)})
  const li=pos.pi===pi?pos.li:0,setLi=i=>setPos({pi,li:i})
  const list=lessons[pi],[title,text,ex,tool]=list[li],exercise=fixes[title]??ex,[kind,arg]=tool.split(':')
  const prog=title==='Chord transitions'?[progressions[0]]:title==='Common progressions'?[progressions[1],progressions[2]]:[]
  const key=`${pi}-${li}`,count=list.filter((_,i)=>done.has(`${pi}-${i}`)).length
- const toggle=()=>setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key)
-  try{localStorage.setItem('fretroom-done',JSON.stringify([...n]))}catch{}
-  return n})
+  const toggle=()=>{const was=done.has(key)
+  setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key)
+   try{localStorage.setItem('fretroom-done',JSON.stringify([...n]))}catch{}
+   return n})
+  if(!was&&li<list.length-1)setLi(li+1)}
  return <div className="grid gap-5"><Title eyebrow="Structured curriculum" title="Learning Paths" sub="Pick a path, work through each lesson and try the example."/>
   <div className="flex flex-wrap gap-2">{paths.map((p,i)=><Btn key={p.name} on={i===pi} onClick={()=>onPath(i)}>{p.name}</Btn>)}</div>
   <div className="grid items-start gap-4 md:grid-cols-[255px_minmax(0,1fr)]">
@@ -121,7 +129,7 @@ function Learn({pi,onPath,onPractice}){
     <p className="text-ink/90">{text}</p>
     <div className="rounded-r border-l-[3px] border-accent bg-[#2a2f23] p-3 text-[#dce7c0]"><b>Try this:</b> {exercise}</div>
     {kind==='scale'&&<Example scale={arg}/>}
-        {kind==='chord'&&<StrumBoard shape={chordShapes[arg]} onPlay={play}/>}
+        {kind==='chord'&&<StrumBoard shape={chordShapes[arg]} onPlay={play} chord={arg}/>}
     {kind==='tool'&&<Tuner/>}
     {(kind==='practice'||kind==='tech')&&<Btn className="self-start" onClick={onPractice}>Open metronome →</Btn>}
     {prog.map(p=><div key={p.join()} className="flex flex-wrap gap-2">{p.map(c=><Btn key={c} onClick={()=>strumChord(c)}>▶ {c}</Btn>)}</div>)}
@@ -145,7 +153,7 @@ function Chords(){
      <div><span className="eyebrow">Chord notes</span><div className="mt-1 flex flex-wrap gap-2">{chordNotes(c).map(n=><div key={n} className="rounded-lg border border-line bg-panel2 px-3 py-2 text-lg font-bold first:border-[#9a744a] first:text-gold">{n}</div>)}</div></div>
      {altShapes[c]&&<div className="flex flex-wrap gap-2"><Btn on={!alt} onClick={()=>setAlt(false)}>Main shape</Btn><Btn on={alt} onClick={()=>setAlt(true)}>Alternative</Btn></div>}
      <p className="text-muted"><b>Fingering:</b> 1 index, 2 middle, 3 ring, 4 pinky. ○ = open, × = muted. Type: {chordType(c)}.</p></div></div>
-   <div className="panel"><span className="eyebrow">Strum it</span><div className="mt-2"><StrumBoard shape={shape} onPlay={play}/></div></div></div></div>}
+   <div className="panel"><span className="eyebrow">Strum it</span><div className="mt-2"><StrumBoard shape={shape} onPlay={play} chord={c}/></div></div></div></div>}
 
 function Scales(){
  const [key,setKey]=useState('A'),[scale,setScale]=useState('Minor Pentatonic'),s=scales[scale]
