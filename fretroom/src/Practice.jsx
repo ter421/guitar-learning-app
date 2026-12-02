@@ -40,7 +40,7 @@ function Timer(){
   <Slider label="Session length" value={mins} set={m=>{setMins(m);setSecs(0)}} min={5} max={60} unit=" min"/>
   <div className="flex gap-2"><Btn primary className="min-w-[110px]" onClick={()=>setRun(!run)}>{run?'Pause':'▶ Start'}</Btn><Btn onClick={()=>{setRun(false);setSecs(0)}}>Reset</Btn></div></div>}
 
-function Tuner(){
+export function Tuner(){
  const [on,setOn]=useState(null)
  const play=i=>{const m=tuning[i];tone(440*2**((m-69)/12),2.2,.25,'triangle');setOn(i);setTimeout(()=>setOn(null),600)}
  return <div className="panel grid gap-4 lg:col-span-2"><div><h3 className="text-lg font-bold">Reference tones</h3>

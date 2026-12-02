@@ -1,6 +1,7 @@
 import {useState,useMemo,useEffect} from 'react'
-import {mod,roots,tuning,stringNames,scales,pc,scaleNotes,chordShapes,altShapes,chordType,chordFull,chordNotes,paths,lessons} from './theory.js'
-import Practice from './Practice.jsx'
+import {mod,roots,tuning,stringNames,scales,pc,scaleNotes,chordShapes,altShapes,chordType,chordFull,chordNotes,paths,lessons,progressions} from './theory.js'
+import Practice,{Tuner} from './Practice.jsx'
+
 
 const pages=[['Home','⌂'],['Learning Paths','▤'],['Chord Library','♬'],['Scale Explorer','▥'],['Practice Tools','◷']]
 const upcoming=['Jam Studio','Music Theory','My Progress']
@@ -19,25 +20,47 @@ function play(m){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume(
  o.connect(g).connect(ctx.destination);o.start();o.stop(t+1.3)}
 const strum=p=>p.forEach((m,i)=>setTimeout(()=>play(m),i*40))
 
+const strumChord=(c,alt=false)=>{const sh=alt&&altShapes[c]?altShapes[c]:chordShapes[c];strum(sh[0].map((f,i)=>f==null?null:tuning[i]+f).filter(v=>v!=null))}
+const full=n=>chordFull(n).replace(/ seventh$/,' dominant 7th').replace(/ power$/,' power chord')
+const WINDOWS={'Full fretboard':[0,15],'Frets 0–5':[0,5],'Frets 4–8':[4,8],'Frets 7–11':[7,11],'Frets 10–15':[10,15]}
+const fixes={
+ 'Reading tablature':'Play fret 5 on the A string, then fret 7. Write each note as a number on six lines, with the highest string on top.',
+ 'Musical intervals':'Switch the board to Intervals. Find the root and the fifth on neighboring strings.',
+ 'Five pentatonic shapes':'Use the Show menu to step through the fret windows and find the nearest root in each.',
+ 'Three notes per string':'Play the scale with three notes on each string. Go up with alternate picking.',
+ 'CAGED system':'Play C, A, G, E and D major shapes. Find the same root higher on the neck for each one.',
+ 'Chord tones':'Pick a chord in the Chord Library and find its notes on the board above.',
+ 'Target chord tones':'Loop G–D–Em–C with the metronome and land on a chord tone each bar.',
+ 'Changing chords':'Loop two chords with the metronome. Anticipate the next chord’s third before you change.'}
+
 const Btn=({on,primary,className='',...p})=><button className={`btn ${on?'btn-on':''} ${primary?'btn-primary':''} ${className}`} {...p}/>
 const Select=({label,value,onChange,options})=><label className="field">{label}
  <select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>
 
-function Fretboard({root,scale,frets=15}){
+function Fretboard({root,scale,frets=15,labels='notes',win=[0,15]}){
  const ints=scales[scale][0],r=pc(root),fs=[...Array(frets+1).keys()],dots=[3,5,7,9,12,15]
+ const degs=scales[scale][2].split(' '),names={}
+ scaleNotes(root,scale).forEach((n,i)=>{names[mod(r+ints[i])]=n})
  return <div className="overflow-x-auto rounded-xl border border-[#343a2f] bg-[#111411] p-3">
   <div className="grid min-w-max items-center" style={{gridTemplateColumns:`28px repeat(${frets+1},53px)`}}>
    <div/>{fs.map(f=><div key={f} className="h-6 text-center text-[11px] font-semibold tabular-nums text-muted">{f}</div>)}
    {[5,4,3,2,1,0].map(s=>[<div key={'n'+s} className="text-center text-[11px] text-muted">{stringNames[s]}</div>,
-    ...fs.map(f=>{const m=tuning[s]+f,d=mod(m-r),inScale=ints.includes(d)
+    ...fs.map(f=>{const m=tuning[s]+f,d=mod(m-r),inScale=ints.includes(d),out=f<win[0]||f>win[1]
      return <div key={s+'-'+f} className={`relative grid h-[47px] place-items-center border-r-2 ${f?'border-[#9b8b73] bg-[#45352a]':'border-[#d8c8a4] border-r-4 bg-[#272821]'}`}>
       <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-[#d9c7a0]/80" style={{height:`${1+(5-s)*.4}px`}}/>
-      {inScale&&<button onClick={()=>play(m)} aria-label={`Play ${roots[mod(m)]}`}
-       className={`relative z-10 grid h-[31px] w-[31px] place-items-center rounded-full text-xs font-extrabold text-[#1d2414] shadow-md shadow-black/40 transition-transform hover:scale-110 ${d===0?'bg-[#ffc77d]':'bg-[#c8dd83]'}`}>{roots[mod(m)]}</button>}
+      {inScale&&<button onClick={()=>play(m)} aria-label={`Play ${names[mod(m)]}`}
+       className={`relative z-10 grid h-[31px] w-[31px] place-items-center rounded-full text-xs font-extrabold text-[#1d2414] shadow-md shadow-black/40 transition hover:scale-110 ${out?'opacity-25':''} ${d===0?'bg-[#ffc77d]':'bg-[#c8dd83]'}`}>{labels==='notes'?names[mod(m)]:degs[ints.indexOf(d)]}</button>}
      </div>})])}
    <div/>{fs.map(f=><div key={'d'+f} className="flex h-5 items-center justify-center gap-1">
     {dots.includes(f)&&<i className="h-2 w-2 rounded-full bg-[#5b6050]"/>}{f===12&&<i className="h-2 w-2 rounded-full bg-[#5b6050]"/>}</div>)}
   </div></div>}
+
+function Board({root,scale}){
+ const [labels,setLabels]=useState('notes'),[w,setW]=useState('Full fretboard')
+ return <div className="grid gap-3">
+  <div className="flex flex-wrap items-end gap-3"><Select label="Show" value={w} onChange={setW} options={Object.keys(WINDOWS)}/>
+   <div className="flex gap-2"><Btn on={labels==='notes'} onClick={()=>setLabels('notes')}>Notes</Btn><Btn on={labels==='degrees'} onClick={()=>setLabels('degrees')}>Intervals</Btn></div></div>
+  <Fretboard root={root} scale={scale} labels={labels} win={WINDOWS[w]}/></div>}
 
 function Diagram({name,alt}){
  const shape=alt&&altShapes[name]?altShapes[name]:chordShapes[name],[fs,fing]=shape
@@ -66,16 +89,17 @@ function Home({go}){
   <div className="grid gap-3.5 md:grid-cols-3">{paths.map((p,i)=>
    <article key={p.name} className={`panel flex min-h-[245px] flex-col gap-3 border-t-[3px] transition hover:-translate-y-0.5 hover:!border-t-accent ${tones[i]}`}>
     <div className="text-[44px] font-extrabold leading-none tracking-tighter text-[#b9c690]">0{i+1}</div>
-    <div className="flex flex-wrap gap-2"><span className="tag">{p.level}</span><span className="tag text-gold">{p.time}</span></div>
-    <h3 className="text-lg font-bold">{p.name}</h3><p className="text-muted">{p.desc}</p>
+    <div className="flex flex-wrap gap-2"><span className="tag">{p.level}</span><span className="tag text-gold">{p.time}</span><span className="tag">{lessons[i].length} lessons</span></div>
+    <h3 className="text-lg font-bold">{p.name}</h3><p className="text-muted">{p.desc}</p><p className="text-xs text-muted">{p.topics.join(' · ')}</p>
     <Btn className="mt-auto self-start" onClick={()=>go('Learning Paths',i)}>Open path</Btn></article>)}</div></div>}
 
-function Learn({pi,onPath}){
+function Learn({pi,onPath,onPractice}){
  // The selected lesson belongs to one path, so changing paths (including with Back) starts at lesson 1.
   const [pos,setPos]=useState({pi,li:0}),[done,setDone]=useState(()=>{try{return new Set(JSON.parse(localStorage.getItem('fretroom-done')||'[]'))}catch{return new Set()}})
  if(pos.pi!==pi)setPos({pi,li:0})
  const li=pos.pi===pi?pos.li:0,setLi=i=>setPos({pi,li:i})
- const list=lessons[pi],[title,text,exercise,tool]=list[li],[kind,arg]=tool.split(':')
+  const list=lessons[pi],[title,text,ex,tool]=list[li],exercise=fixes[title]??ex,[kind,arg]=tool.split(':')
+ const prog=title==='Chord transitions'?[progressions[0]]:title==='Common progressions'?[progressions[1],progressions[2]]:[]
  const key=`${pi}-${li}`,count=list.filter((_,i)=>done.has(`${pi}-${i}`)).length
   const toggle=()=>setDone(d=>{const n=new Set(d);n.has(key)?n.delete(key):n.add(key)
   try{localStorage.setItem('fretroom-done',JSON.stringify([...n]))}catch{}
@@ -93,27 +117,29 @@ function Learn({pi,onPath}){
     <div><span className="eyebrow">Lesson {li+1}</span><h2 className="text-2xl font-bold tracking-tight">{title}</h2></div>
     <p className="text-ink/90">{text}</p>
     <div className="rounded-r border-l-[3px] border-accent bg-[#2a2f23] p-3 text-[#dce7c0]"><b>Try this:</b> {exercise}</div>
-    {kind==='scale'&&<Example scale={arg}/>}
+    {kind==='tool'&&<Tuner/>}
+    {(kind==='practice'||kind==='tech')&&<Btn className="self-start" onClick={onPractice}>Open metronome →</Btn>}
+    {prog.map(p=><div key={p.join()} className="flex flex-wrap gap-2">{p.map(c=><Btn key={c} onClick={()=>strumChord(c)}>▶ {c}</Btn>)}</div>)}
     {kind==='chord'&&<><Diagram name={arg}/><Btn className="self-start" onClick={()=>strum(chordShapes[arg][0].map((f,i)=>f==null?null:tuning[i]+f).filter(Boolean))}>▶ Hear {arg}</Btn></>}
     <div className="flex gap-2"><Btn primary onClick={toggle}>{done.has(key)?'Mark incomplete':'Mark complete'}</Btn>
      <Btn disabled={li===list.length-1} onClick={()=>setLi(li+1)}>Next →</Btn></div></div></div></div>}
-const Example=({scale})=>{const [r,setR]=useState('A');return <div className="grid gap-2"><Select label="Key" value={r} onChange={setR} options={roots}/><Fretboard root={r} scale={scale}/></div>}
+const Example=({scale})=>{const [r,setR]=useState('A');return <div className="grid gap-2"><Select label="Key" value={r} onChange={setR} options={roots}/><Board root={r} scale={scale}/></div>}
 
 function Chords(){
  const [q,setQ]=useState(''),[c,setC]=useState('C'),[alt,setAlt]=useState(false)
- const names=Object.keys(chordShapes).filter(n=>`${n} ${chordFull(n)}`.toLowerCase().includes(q.toLowerCase()))
+ const names=Object.keys(chordShapes).filter(n=>`${n} ${full(n)}`.toLowerCase().includes(q.toLowerCase()))
  const shape=alt&&altShapes[c]?altShapes[c]:chordShapes[c]
  return <div className="grid gap-5"><Title eyebrow="Learn your shapes" title="Chord Library" sub="Explore playable diagrams and alternate shapes."/>
   <div className="panel grid gap-4">
    <input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Search chords…" aria-label="Search chords" className="btn text-ink"/>
    <div className="flex flex-wrap gap-2">{names.map(n=><Btn key={n} on={n===c} className="min-w-14" onClick={()=>{setC(n);setAlt(false)}}>{n}</Btn>)}{!names.length&&<p className="text-muted">No matching chord.</p>}</div>
    <div className="grid gap-4 md:grid-cols-2">
-    <div className="panel"><div className="mb-2 flex items-center justify-between"><h2 className="text-2xl font-bold">{chordFull(c)}</h2><span className="tag">{['F','Bm','B'].includes(c)?'Intermediate':'Beginner'}</span></div>
+    <div className="panel"><div className="mb-2 flex items-center justify-between"><h2 className="text-2xl font-bold">{full(c)}</h2><span className="tag">{['F','Bm','B','B7'].includes(c)?'Intermediate':'Beginner'}</span></div>
      <Diagram name={c} alt={alt}/>
      <div className="mt-3 flex flex-wrap justify-center gap-2">{shape[0].map((f,i)=><Btn key={i} disabled={f==null} onClick={()=>play(tuning[i]+f)}>{stringNames[i]} {f==null?'×':f}</Btn>)}</div></div>
     <div className="grid content-start gap-4">
      <div><span className="eyebrow">Chord notes</span><div className="mt-1 flex flex-wrap gap-2">{chordNotes(c).map(n=><div key={n} className="rounded-lg border border-line bg-panel2 px-3 py-2 text-lg font-bold first:border-[#9a744a] first:text-gold">{n}</div>)}</div></div>
-     <div className="flex flex-wrap gap-2"><Btn primary onClick={()=>strum(shape[0].map((f,i)=>f==null?null:tuning[i]+f).filter(Boolean))}>▶ Strum</Btn>
+     <div className="flex flex-wrap gap-2"><Btn primary onClick={()=>strumChord(c)}>▶ Strum</Btn>
       {altShapes[c]&&<><Btn on={!alt} onClick={()=>setAlt(false)}>Main shape</Btn><Btn on={alt} onClick={()=>setAlt(true)}>Alternative</Btn></>}</div>
      <p className="text-muted"><b>Fingering:</b> 1 index, 2 middle, 3 ring, 4 pinky. ○ = open, × = muted. Type: {chordType(c)}.</p></div></div></div></div>}
 
@@ -122,7 +148,7 @@ function Scales(){
  const notes=useMemo(()=>scaleNotes(key,scale),[key,scale])
  return <div className="grid gap-5"><Title eyebrow="Map the neck" title="Scale Explorer" sub="Choose any root and scale. Tap a note to hear it."/>
   <div className="panel grid gap-4"><div className="flex flex-wrap gap-3"><Select label="Root" value={key} onChange={setKey} options={roots}/><Select label="Scale" value={scale} onChange={setScale} options={Object.keys(scales)}/></div>
-   <Fretboard root={key} scale={scale}/>
+   <Board root={key} scale={scale}/>
    <div className="flex flex-wrap gap-4 text-xs text-muted"><span><b className="mr-1.5 inline-block h-3 w-3 rounded-full bg-gold align-middle"/>Root</span><span><b className="mr-1.5 inline-block h-3 w-3 rounded-full bg-[#c8dd83] align-middle"/>Scale tone</span></div>
    <div className="flex flex-wrap gap-2">{notes.map((n,i)=><div key={n+i} className="grid min-w-[43px] gap-0.5 rounded-lg border border-line bg-panel2 px-2.5 py-2 text-center first:border-[#9a744a] first:text-gold"><strong className="text-[17px]">{n}</strong><small className="text-[10px] text-muted">{s[2].split(' ')[i]}</small></div>)}</div>
    <p className="text-muted">{s[3]}</p></div></div>}
@@ -153,5 +179,5 @@ export default function App(){
    <div className="mb-7 flex items-center justify-between gap-3 border-b border-[#30352c] pb-3.5">
     <div className="flex items-center gap-2.5"><Btn className="md:hidden" aria-label="Open navigation" onClick={()=>setOpen(!open)}>☰</Btn><span className="eyebrow">{page==='Home'?'Your practice space':page}</span></div>
     <div className="text-xs text-muted"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-mint"/>Free access · No sign-up</div></div>
-   {page==='Home'&&<Home go={go}/>}{page==='Learning Paths'&&<Learn pi={path} onPath={i=>go('Learning Paths',i)}/>}{page==='Chord Library'&&<Chords/>}{page==='Scale Explorer'&&<Scales/>}{page==='Practice Tools'&&<Practice/>}
+   {page==='Home'&&<Home go={go}/>}{page==='Learning Paths'&&<Learn pi={path} onPath={i=>go('Learning Paths',i)} onPractice={()=>go('Practice Tools')}/>}{page==='Chord Library'&&<Chords/>}{page==='Scale Explorer'&&<Scales/>}{page==='Practice Tools'&&<Practice/>}
    <footer className="mt-8 text-xs text-muted">Fretroom / Learn · Visualize · Practice.</footer></main></div>}
